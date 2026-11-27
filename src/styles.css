@@ -1,0 +1,333 @@
+@import 'tailwindcss';
+
+/* Design tokens. Each one becomes a utility (bg-accent, text-ink-muted,
+   border-line...) and a CSS variable the hand-written rules below can use. */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-app: #f4f5f7;
+  --color-ink: #1b2130;
+  --color-ink-muted: #687083;
+  --color-line: #e4e6eb;
+  --color-line-strong: #cdd1d8;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #e6eeff;
+
+  --animate-toast-in: toast-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+/* Grid size, shared by the editor canvas and the preview. */
+:root {
+  --row: 24px;
+  --cols: 12;
+}
+
+@layer base {
+  html {
+    @apply bg-app font-sans text-sm text-ink antialiased;
+  }
+
+  body {
+    min-width: 320px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Everything below is the part Tailwind utilities can't express well:
+   the drag/resize canvas (containment, grid guides, pointer handling), the
+   block content shared with the preview, and the preview's container query.
+   It sits in the components layer, so utilities still override it.
+   ------------------------------------------------------------------------ */
+
+@layer components {
+  /* ---------- canvas ---------- */
+
+  .canvas {
+    position: relative;
+    /* Column and row guides drawn with gradients, no extra DOM. */
+    background-image:
+      linear-gradient(to right, rgb(37 99 235 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.035) 1px, transparent 1px);
+    background-size:
+      calc(100% / var(--cols)) 100%,
+      100% var(--row);
+    border-radius: 6px;
+    touch-action: none;
+    user-select: none;
+    transition:
+      box-shadow 0.15s,
+      background-color 0.15s;
+  }
+
+  .canvas.is-drop-target {
+    box-shadow:
+      0 0 0 2px var(--color-accent),
+      0 0 0 6px var(--color-accent-soft);
+    background-color: rgb(37 99 235 / 0.03);
+  }
+
+  .block {
+    position: absolute;
+    padding: 2px;
+    cursor: grab;
+    border-radius: 4px;
+    /* Each block is its own layout/paint boundary, so changing one doesn't
+       make the browser re-lay out the others. */
+    contain: layout paint style;
+    touch-action: none;
+  }
+
+  .block:hover {
+    outline: 1px solid rgb(37 99 235 / 0.45);
+    outline-offset: -1px;
+  }
+
+  .block.is-selected {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -1px;
+    z-index: 1;
+    /* No paint containment, so the label and handle can sit outside. */
+    contain: layout style;
+  }
+
+  .block.is-dragging {
+    cursor: grabbing;
+    z-index: 10;
+    opacity: 0.9;
+    box-shadow: 0 12px 28px rgb(16 24 40 / 0.18);
+    will-change: transform;
+  }
+
+  .block.is-editing {
+    cursor: default;
+    outline-style: dashed;
+  }
+
+  .block:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  /* Small tag above the selected block: type + what you can do with it. */
+  .block-label {
+    position: absolute;
+    left: -2px;
+    bottom: calc(100% + 4px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--color-accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgb(37 99 235 / 0.3);
+  }
+
+  /* On the top row there's no room above the block, and below it the tag
+     would cover the next block: tuck it inside the top-right corner. */
+  .block-label.is-inside {
+    left: auto;
+    right: 4px;
+    bottom: auto;
+    top: 4px;
+    opacity: 0.92;
+  }
+
+  .block-label-hint {
+    font-weight: 400;
+    opacity: 0.85;
+  }
+
+  .drop-target {
+    position: absolute;
+    border: 2px dashed var(--color-accent);
+    border-radius: 6px;
+    background: rgb(37 99 235 / 0.08);
+    pointer-events: none;
+  }
+
+  .resize-handle {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    width: 12px;
+    height: 12px;
+    background: #fff;
+    border: 2px solid var(--color-accent);
+    border-radius: 50%;
+    cursor: nwse-resize;
+    touch-action: none;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+    transition: transform 0.1s;
+  }
+
+  .resize-handle:hover {
+    transform: scale(1.25);
+  }
+
+  /* ---------- block content (shared by canvas and preview) ---------- */
+
+  .content {
+    width: 100%;
+    height: 100%;
+  }
+
+  .block .content {
+    pointer-events: none;
+  }
+
+  .content-text {
+    overflow: hidden;
+    padding: 4px 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-radius: 4px;
+    line-height: 1.45;
+  }
+
+  .content-text-editor {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    outline: none;
+    resize: none;
+    font: inherit;
+    cursor: text;
+    box-shadow: inset 0 0 0 1px rgb(37 99 235 / 0.25);
+  }
+
+  .content-placeholder {
+    color: var(--color-ink-muted);
+    font-style: italic;
+  }
+
+  .content-image {
+    display: block;
+    object-fit: cover;
+    background: var(--color-app);
+  }
+
+  .content-image-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: repeating-linear-gradient(45deg, #f1f2f4, #f1f2f4 8px, #e8eaed 8px, #e8eaed 16px);
+    color: var(--color-ink-muted);
+    font-size: 12px;
+    border-radius: 4px;
+    text-align: center;
+    padding: 4px;
+  }
+
+  .content-button-wrap {
+    display: flex;
+    align-items: center;
+  }
+
+  .content-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    max-width: 100%;
+    padding: 0 18px;
+    font-weight: 600;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .content-container {
+    border: 1px solid;
+  }
+
+  /* ---------- preview (the responsive output) ---------- */
+
+  .preview-frame {
+    container-type: inline-size;
+    transition: max-width 0.25s ease;
+  }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-auto-rows: var(--row);
+  }
+
+  .preview-item {
+    grid-column: var(--x) / span var(--w);
+    grid-row: var(--y) / span var(--h);
+    padding: 2px;
+    min-width: 0;
+  }
+
+  /* Narrow screens: one column, blocks stacked top-to-bottom, left-to-right. */
+  @container (max-width: 560px) {
+    .preview-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .preview-item {
+      order: var(--order);
+      height: calc(var(--h) * var(--row));
+    }
+
+    .preview-text {
+      height: auto;
+      min-height: calc(var(--h) * var(--row));
+    }
+  }
+
+  /* ---------- layers: drop indicator lines ---------- */
+
+  .layer-row.drop-above::before,
+  .layer-row.drop-below::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-accent);
+  }
+
+  .layer-row.drop-above::before {
+    top: 0;
+  }
+
+  .layer-row.drop-below::after {
+    bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
+}
