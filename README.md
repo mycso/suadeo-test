@@ -161,6 +161,28 @@ npm test
 - `state/builderReducer.test.ts`: all actions, structural sharing, undo/redo and edit grouping.
 - `App.test.tsx`: adding and editing blocks, inline text editing on the canvas, image upload / removal / errors and dropping a file on the canvas, XSS rendering, URL rejection, keyboard delete and undo, import errors, restoring a saved layout.
 
+## AI use
+
+I used Claude (Anthropic's AI assistant, through Claude Code) for part of this project. Here's what it did and how the work was checked.
+
+**Written with Claude**
+
+- **Inline text editing**: the editing state in `Block.tsx` and the `InlineTextEditor` in `BlockContent.tsx`.
+- **Tailwind CSS v4 migration and UI restyle**: the Vite plugin setup, the rewrite of `styles.css`, the shared class recipes in `components/ui.ts`, the icon set in `components/Icon.tsx`, and the markup and styling changes across the components.
+- **Image uploads**: `utils/imageUpload.ts`, `components/ImageSourceField.tsx`, the image data-URL sanitizers in `utils/sanitize.ts`, file drop on the canvas, and the higher import limit.
+- **Tests and docs for those changes**: their tests and the related sections of this README.
+
+**Already in place before these changes**
+
+The core of the app: the store and reducer (including undo/redo), the `usePointerDrag` drag system, the virtualised layers panel, the original sanitizers and import validation, serialisation, the preview, and the original test suite.
+
+**How the AI-written code was checked**
+
+- I reviewed the changes and kept them inside the existing architecture. Every prop change still goes through the reducer and the per-type sanitizers.
+- The typecheck, the production build and the full test suite (82 tests) pass.
+- New behaviour has tests, including security cases: SVG and non-base64 data URLs are rejected, and SVG is stripped from imported files.
+- I checked the parts jsdom can't test in a real browser (Edge): the restyled UI at desktop and phone widths, inline editing, compressing a 13.7 MB PNG to about 430 KB, dropping files on the canvas, and uploads surviving a reload.
+
 ## Known limitations / next steps
 
 - Containers are visual only: blocks aren't nested inside them, so in the stacked mobile view a container becomes its own panel instead of wrapping its contents.
